@@ -251,7 +251,7 @@ const Encounter = (() => {
       h("div", { class: "col" }, card("NPCs (click to select)", w.list, w.empty,
         h("div", { class: "row" }, h("button", { class: "btn", onclick: add }, "Add NPC"))), Players.el),
       h("div", { class: "col" }, w.editor),
-      h("div", { class: "col" }, h("h2", {}, "Roll for NPC"), card("Selected", w.who, w.catRadio,
+      h("div", { class: "col" }, card("Setup your roll", w.who, w.catRadio,
         h("div", { class: "row" }, h("span", { class: "muted" }, "Modifier"), w.mod), w.modeRadio, w.preview),
         card("Result", h("div", { class: "center" }, w.dice, w.total, w.outcome), w.breakdown), w.roll,
         card("", h("div", { class: "row", style: "justify-content:space-between" }, h("b", {}, "History (newest first)"),
@@ -368,11 +368,10 @@ const Encounter = (() => {
   function resolve(n, cat, mode, mod) {
     const { dice, dropped } = rollDice(mode);
     const all = { dice: dice.reduce((a, b) => a + b, 0), ...parts_(n, cat, mod) };
-    // Three of a kind always totals 20, whatever the modifiers.
-    if (dice.length > 1 && dice.every((d) => d === dice[0])) all["Triple (total fixed at 20)"] = 20 - Object.values(all).reduce((a, b) => a + b, 0);
+    const triple = dice.length > 1 && dice.every((d) => d === dice[0]);
     const total = Object.values(all).reduce((a, b) => a + b, 0);
-    const [outcome, idx] = outcomeFor(total);
-    return { dice, dropped, all, total, outcome, idx, who: n.name, cat, mode };
+    const [outcome, idx] = outcomeFor(triple ? Math.max(total, 20) : total);
+    return { dice, dropped, all, total, outcome, idx, triple, who: n.name, cat, mode };
   }
   // Used by the presentation bar: rolls instantly, records it in the history, and returns the result.
   function quickRoll(n, cat, mode, mod) {
@@ -384,12 +383,12 @@ const Encounter = (() => {
     drawDice(r.dice, r.dropped);
     const colour = `var(${BAND_COLORS[Math.min(r.idx, BAND_COLORS.length - 1)]})`;
     w.total.textContent = r.total; w.total.style.color = colour;
-    w.outcome.textContent = `${r.outcome.name} - ${r.outcome.frame}`; w.outcome.style.color = colour;
+    w.outcome.textContent = `${r.outcome.name} - ${r.outcome.frame}${r.triple ? " (three of a kind)" : ""}`; w.outcome.style.color = colour;
     const dieText = `${r.dice.join(" + ")}${r.dropped.length ? `, dropped ${r.dropped[0]}` : ""}`;
     w.breakdown.replaceChildren(...Object.entries(r.all).flatMap(([k, v]) => [
       k === "dice" ? h("span", {}, `${diceLabel(r.mode)} (${dieText}): `) : h("span", {}, `${k}: `), h("b", {}, k === "dice" ? v : signed(v)), h("br")]));
     const tag = r.mode !== "normal" ? ` [${r.mode}]` : "";
-    w.history.prepend(h("div", { class: "entry" }, h("div", {}, `${r.who} - ${r.cat}${tag}: ${r.total} - ${r.outcome.name} (${r.outcome.frame})`),
+    w.history.prepend(h("div", { class: "entry" }, h("div", {}, `${r.who} - ${r.cat}${tag}: ${r.total} - ${r.outcome.name} (${r.outcome.frame})${r.triple ? " - three of a kind" : ""}`),
       h("div", { class: "muted small" }, Object.entries(r.all).map(([k, v]) => k === "dice" ? `Dice ${r.dice.join("+")} = ${v}` : `${k} ${signed(v)}`).join("  |  "))));
   }
   function refresh() { renderList(); renderEditor(); renderRoller(); }

@@ -250,6 +250,81 @@ function validate(ch) {
   return errors;
 }
 
+function randomCharacter() {
+  const pick = (items) => items[Math.floor(Math.random() * items.length)];
+  const sample = (items, count) => {
+    const remaining = [...items], chosen = [];
+    while (chosen.length < count && remaining.length) {
+      chosen.push(remaining.splice(Math.floor(Math.random() * remaining.length), 1)[0]);
+    }
+    return chosen;
+  };
+  const profiles = [
+    { occupation: "Medic", skills: ["First aid", "Herbal remedies", "Patient care"], goal: "Bring healing to an underserved community", inventory: ["First aid kit", "Bandages", "Water flask"] },
+    { occupation: "Teacher", skills: ["Teaching", "Research", "Storytelling"], goal: "Help others discover their potential", inventory: ["Notebook", "Pencils", "Reference book"] },
+    { occupation: "Carpenter", skills: ["Carpentry", "Repairing tools", "Estimating materials"], goal: "Build a safe place for the community", inventory: ["Tool kit", "Measuring tape", "Work gloves"] },
+    { occupation: "Courier", skills: ["Navigation", "Cycling", "Local knowledge"], goal: "Deliver an important message safely", inventory: ["Map", "Messenger bag", "Water flask"] },
+    { occupation: "Gardener", skills: ["Gardening", "Foraging", "Plant identification"], goal: "Restore a neglected garden", inventory: ["Garden gloves", "Seeds", "Small trowel"] },
+    { occupation: "Musician", skills: ["Playing music", "Performance", "Songwriting"], goal: "Bring people together through music", inventory: ["Instrument", "Songbook", "Water flask"] },
+  ];
+  const colours = {
+    hair: [["Black", "#29252b"], ["Brown", "#664631"], ["Blond", "#c89d51"], ["Red", "#a94c30"], ["Grey", "#aaa6a4"]],
+    eyes: [["Brown", "#664631"], ["Blue", "#4b82a5"], ["Green", "#608656"], ["Hazel", "#897343"]],
+    skin: ["#f1c9a5", "#dda779", "#b77a51", "#8b573b", "#59392f"],
+    clothes: ["#3c6274", "#745268", "#5a7458", "#8c5a48", "#6a6286"],
+    background: ["#d9d4c9", "#c5d9d7", "#d9cbd3", "#d5d9c1"],
+  };
+  const ch = newCharacter(), profile = pick(profiles), hair = pick(colours.hair), eyes = pick(colours.eyes);
+  ch.name = `${pick(["Alex", "Avery", "Casey", "Eden", "Jamie", "Jordan", "Morgan", "Riley", "Sam", "Taylor"])} ${pick(["Bennett", "Brooks", "Carter", "Ellis", "Hayes", "Morgan", "Reed", "Walker"])}`;
+  ch.calling = pick(Object.keys(R.callings));
+  ch.motivation = pick(Object.keys(R.motivations));
+  ch.narrative = {
+    "Age": String(18 + Math.floor(Math.random() * 53)),
+    "Height": `${155 + Math.floor(Math.random() * 41)}cm`,
+    "Eye colour": eyes[0], "Hair colour": hair[0],
+    "Gender": pick(["Woman", "Man", "Non-binary"]),
+    "Occupation": profile.occupation,
+    "Distinguishing Features": pick(["A small scar on one hand", "A warm, unmistakable laugh", "A distinctive voice", "An expressive smile"]),
+    "Character Description": `${pick(["A thoughtful", "A resourceful", "A cheerful", "A determined"])} ${profile.occupation.toLowerCase()} who ${pick(["looks out for others", "enjoys solving problems", "tries to bring people together", "values a promise"])}.`,
+  };
+  const available = [...TALENTS];
+  if (R.creation.talent_points > available.length * R.creation.specific_talent_max) throw new Error("Talent point pool exceeds creation limits.");
+  for (let i = 0; i < R.creation.talent_points; i++) {
+    const t = pick(available);
+    ch.talents[t]++;
+    if (ch.talents[t] === R.creation.specific_talent_max) available.splice(available.indexOf(t), 1);
+  }
+  applyCallingBonuses(ch);
+  ch.background_skills = sample(profile.skills, R.creation.max_background_skills);
+  ch.goal = profile.goal;
+  ch.allegiance = pick(["A trusted friend - they always have my support", "A former mentor - I owe them a great deal", "A sibling - I will stand by them"]);
+  ch.flaws = sample(["Stubborn", "Overly trusting", "Impatient", "Avoids conflict", "Takes on too much", "Reluctant to ask for help"], R.creation.flaws);
+  ch.inventory = profile.inventory.slice(0, R.creation.inventory_slots.max);
+  ch.inventory_points = ch.inventory.map(() => 0);
+  ch.notes = { ...R.notes };
+  const skin = pick(colours.skin), clothes = pick(colours.clothes), background = pick(colours.background);
+  const hairPath = pick([
+    "M78 144 Q68 52 150 51 Q232 52 222 144 Q204 100 150 91 Q96 100 78 144Z",
+    "M75 151 Q62 50 150 51 Q238 50 225 151 L225 225 L204 206 L204 139 Q194 101 150 92 Q106 101 96 139 L96 206 L75 225Z",
+    "M79 127 Q83 58 150 58 Q217 58 221 127 Q192 94 150 95 Q108 94 79 127Z",
+  ]);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="380" viewBox="0 0 300 380">
+    <rect width="300" height="380" fill="${background}"/>
+    <path d="M25 380 Q35 282 115 270 L185 270 Q265 282 275 380Z" fill="${clothes}"/>
+    <path d="M120 226 H180 V279 Q150 302 120 279Z" fill="${skin}"/>
+    <path d="${hairPath}" fill="${hair[1]}"/>
+    <ellipse cx="150" cy="158" rx="66" ry="89" fill="${skin}"/>
+    <path d="${hairPath}" fill="${hair[1]}"/>
+    <ellipse cx="125" cy="157" rx="6" ry="5" fill="${eyes[1]}"/>
+    <ellipse cx="175" cy="157" rx="6" ry="5" fill="${eyes[1]}"/>
+    <path d="M135 203 Q150 215 165 203" fill="none" stroke="#714b42" stroke-width="3" stroke-linecap="round"/>
+  </svg>`;
+  ch.photo = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  const errors = validate(ch);
+  if (errors.length) throw new Error("Could not generate a valid character: " + errors.join(" "));
+  return ch;
+}
+
 // ---------- engine ----------
 function breakdown(ch, req) {
   if (!(req.category in R.categories)) throw new Error("Unknown category: " + req.category);
@@ -291,16 +366,15 @@ function rollDice(ch, req) {
     dropped = [rolled[at]];
   }
   const all = { dice: dice.reduce((a, b) => a + b, 0), ...parts };
-  // Three of a kind always totals 20, whatever the modifiers.
-  if (dice.length > 1 && dice.every((d) => d === dice[0])) all["Triple (total fixed at 20)"] = 20 - Object.values(all).reduce((a, b) => a + b, 0);
+  const triple = dice.length > 1 && dice.every((d) => d === dice[0]);
   const total = Object.values(all).reduce((a, b) => a + b, 0);
-  const [outcome, idx] = outcomeFor(total);
+  const [outcome, idx] = outcomeFor(triple ? Math.max(total, 20) : total);
   let xpGained = outcome.experience;
   if (outcome.experience) xpGained += flawXp;
   const stressCat = req.gifting ? "Spiritual" : req.category;
   ch.stress[stressCat] = Math.min(R.stress.max, (ch.stress[stressCat] || 0) + stress);
   ch.experience[bucket] = (ch.experience[bucket] || 0) + xpGained - req.spend_xp;
-  return { dice, dropped, breakdown: all, total, outcome: outcome.name, idx, frame: outcome.frame,
+  return { dice, dropped, breakdown: all, total, outcome: outcome.name, idx, frame: outcome.frame, triple,
            xpGained, xpSpent: req.spend_xp, stressAdded: stress, mode: req.mode, xpCategory: bucket };
 }
 function diceLabel(mode) {
@@ -402,7 +476,8 @@ const Creation = (() => {
     w.profileName = h("div", { style: "font-size:20px;font-weight:bold" });
     w.photoBox = h("div");
     const profile = card("Profile", h("div", { class: "row", style: "align-items:flex-start" }, w.photoBox,
-      h("div", {}, w.profileName, h("button", { class: "btn outline", onclick: pickPhoto }, "Update Image"))));
+      h("div", { style: "display:flex;flex-direction:column;align-items:flex-start;gap:8px" }, w.profileName, h("button", { class: "btn outline", onclick: pickPhoto }, "Update Image"),
+        h("button", { class: "btn outline", onclick: randomize }, "Random Character"))));
     const notes = h("div", { class: "col" }, h("h2", {}, "Helper notes"));
     for (const k of [...["Name", "Calling", "Motivation"], ...c.narrative_fields,
       ...["Talents", "Giftings", "Background skills", "Goal", "Allegiance", "Flaws", "Inventory"]]) {
@@ -411,8 +486,8 @@ const Creation = (() => {
     }
     w.status = h("div", { class: "status" }); w.points = h("b", { style: "color:var(--teal)" });
     root.append(
-      h("div", { class: "cols" }, h("div", { class: "col wide" }, h("h2", {}, "Create your character"), profile, identity, talents, gifts, more), notes),
-      h("div", { style: "padding:0 16px 16px" }, w.status, h("div", { class: "row" },
+      h("div", { class: "cols" }, h("div", { class: "col wide" }, h("h2", {}, "Create your character"), profile, identity, w.status, talents, gifts, more), notes),
+      h("div", { style: "padding:0 16px 16px" }, h("div", { class: "row" },
         h("button", { class: "btn outline", onclick: () => fromCharacter(defaultCharacter()) }, "Reset to defaults"),
         h("button", { class: "btn outline", onclick: () => pickJson(fromCharacter) }, "Load character"),
         h("button", { class: "btn outline", onclick: save }, "Save character"), w.points)));
@@ -475,7 +550,7 @@ const Creation = (() => {
     w.status.textContent = errors.length ? "To do: " + errors.join(" ") : "Ready to save.";
     w.status.style.color = errors.length ? "#f2c94c" : "#6fcf97";
     w.profileName.textContent = ch.name;
-    w.photoBox.replaceChildren(photo.startsWith("data:") ? h("img", { class: "photo", src: photo }) : h("div", { class: "photo-empty" }, "No photo"));
+    w.photoBox.replaceChildren(photo.startsWith("data:") ? h("img", { class: "photo", src: photo, alt: "Character portrait" }) : h("div", { class: "photo-empty" }, "No photo"));
   }
   function pickPhoto() {
     const input = h("input", { type: "file", accept: "image/*", onchange: () => {
@@ -487,6 +562,10 @@ const Creation = (() => {
       rd.readAsDataURL(f);
     } });
     input.click();
+  }
+  function randomize() {
+    if (!confirm("Replace the current character sheet, including notes, stress and experience, with a random character? The journal will not be changed.")) return;
+    fromCharacter(randomCharacter());
   }
   function save() {
     const ch = toCharacter(), errors = validate(ch);
@@ -707,7 +786,7 @@ const Roller = (() => {
     drawDice(r.dice, r.dropped);
     const colour = `var(${BAND_COLORS[Math.min(r.idx, BAND_COLORS.length - 1)]})`;
     w.total.textContent = r.total; w.total.style.color = colour;
-    w.outcome.textContent = `${r.outcome} - ${r.frame}`; w.outcome.style.color = colour;
+    w.outcome.textContent = `${r.outcome} - ${r.frame}${r.triple ? " (three of a kind)" : ""}`; w.outcome.style.color = colour;
     w.breakdown.innerHTML = Object.entries(r.breakdown).map(([k, v]) => k === "dice"
       ? `${diceLabel(r.mode)} (${r.dice.join(" + ")}${r.dropped.length ? `, dropped ${r.dropped[0]}` : ""}): <b>${v}</b>`
       : `${esc(k)}: <b>${signed(v)}</b>`).join("<br>");
@@ -727,7 +806,7 @@ const Roller = (() => {
     if (r.xpSpent) notes.push(`spent ${r.xpSpent} ${r.xpCategory} exp`);
     if (r.stressAdded) notes.push(`+${r.stressAdded} ${cat} stress`);
     const what = req.gifting || req.talent || req.category, tag = r.mode !== "normal" ? ` [${r.mode}]` : "";
-    w.history.prepend(h("div", { class: "entry" }, h("div", {}, `${what}${tag}: ${r.total} - ${r.outcome} (${r.frame})`),
+    w.history.prepend(h("div", { class: "entry" }, h("div", {}, `${what}${tag}: ${r.total} - ${r.outcome} (${r.frame})${r.triple ? " - three of a kind" : ""}`),
       h("div", { class: "muted small" }, terms.join("  |  ")), notes.length ? h("div", { class: "muted small" }, notes.join(", ")) : ""));
   }
   function setCharacter(c) { ch = c; s.spend = 0; w.spend.value = 0; w.equipSel.value = ""; populateWorks(); refreshAll(); }
