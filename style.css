@@ -136,6 +136,10 @@ button.aitem img { width: 56px; height: 40px; object-fit: cover; border-radius: 
 .player-view .pstage { width: 100vw; height: 100vh; cursor: default; }
 .player-view .pwrap img { max-width: 100vw; max-height: 100vh; }
 .player-view .ptoken { pointer-events: none; cursor: default; }
+.player-view.has-audio .pcap { bottom: 76px; }
+.player-view .paudio { position: fixed; z-index: 8; bottom: 14px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 32px)); }
+.player-view .paudiohint { position: fixed; z-index: 8; bottom: 68px; left: 50%; transform: translateX(-50%); padding: 6px 10px;
+  border-radius: 4px; background: rgba(0,0,0,.8); color: #fff; font: 14px system-ui, sans-serif; }
 .ptokens { position: absolute; inset: 0; pointer-events: none; }
 .ptoken { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; pointer-events: auto;
   cursor: grab; touch-action: none; user-select: none; line-height: 1.2; }

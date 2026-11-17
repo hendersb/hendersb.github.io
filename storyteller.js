@@ -141,6 +141,7 @@ function applyScenario(data) {
   orderedCharacters();
   state.assets = (Array.isArray(data.assets) ? data.assets : []).filter((a) => a && Number.isFinite(a.id) && typeof a.image === "string").map((a) => ({
     id: a.id, title: String(a.title || "Untitled"), text: String(a.text || ""), image: a.image, showText: !!a.showText,
+    audio: typeof a.audio === "string" && a.audio.startsWith("data:audio/") ? a.audio : "", audioName: String(a.audioName || ""),
     fog: normalizeFog(a.fog),
     tokens: Object.fromEntries(Object.entries(a.tokens || {}).filter(([, p]) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
       .map(([k, p]) => [k, { x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)) }])) }));
@@ -425,13 +426,21 @@ const Assets = (() => {
     w.list = h("div", { class: "alist" });
     w.empty = h("div", { class: "muted" }, "No images yet. Upload a map or picture.");
     w.upload = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true, onchange: upload });
+    w.audioUpload = h("input", { type: "file", accept: ".mp3,audio/mpeg", hidden: true, onchange: uploadAudio });
     w.title = h("input", { type: "text", placeholder: "Title", oninput: () => { const a = asset(); if (a) { a.title = w.title.value; renderList(); persist(); } } });
     w.text = h("textarea", { rows: 8, placeholder: "Notes for this map or image...", oninput: () => { const a = asset(); if (a) { a.text = w.text.value; persist(); } } });
     w.showText = h("input", { type: "checkbox", onchange: () => { const a = asset(); if (a) { a.showText = w.showText.checked; persist(); } } });
+    w.audioName = h("span", { class: "muted small" });
+    w.removeAudio = h("button", { class: "btn outline", onclick: removeAudio }, "Remove audio");
     w.img = h("img", { class: "aprev", alt: "" });
-    w.editor = card("Selected image", w.img, h("label", { class: "f" }, "Title", w.title),
+    w.editor = card("Selected map or image", w.img, h("label", { class: "f" }, "Title", w.title),
       h("label", { class: "f" }, "Text", w.text),
       h("label", { class: "f" }, w.showText, "Also show this text to players in presentation mode"),
+      h("div", { class: "f" }, h("b", {}, "Map audio (optional)"),
+        h("div", { class: "row" }, w.audioName,
+          h("button", { class: "btn outline", onclick: () => w.audioUpload.click() }, "Add or replace MP3"), w.removeAudio),
+        w.audioUpload,
+        h("span", { class: "muted small" }, "Audio is included in the scenario file. Large files may exceed browser autosave storage.")),
       h("div", { class: "row" }, h("button", { class: "btn", onclick: () => Present.start(state.selectedAsset) }, "Present"),
         h("button", { class: "btn outline", onclick: () => move(-1) }, "Move up"),
         h("button", { class: "btn outline", onclick: () => move(1) }, "Move down"),
@@ -456,6 +465,27 @@ const Assets = (() => {
     }
     persist(); refresh();
   }
+  async function uploadAudio() {
+    const file = w.audioUpload.files[0];
+    w.audioUpload.value = "";
+    if (!file) return;
+    const a = asset();
+    if (!a) return toast("Select a map or image first.");
+    if (!/\.mp3$/i.test(file.name) || (file.type && !["audio/mpeg", "audio/mp3"].includes(file.type))) {
+      return toast("Choose an MP3 audio file.");
+    }
+    try {
+      a.audio = await readFile(file);
+      a.audioName = file.name;
+      persist(); refresh();
+    } catch (e) { toast(`Could not add ${file.name}: ${e.message}`); }
+  }
+  function removeAudio() {
+    const a = asset();
+    if (!a?.audio) return;
+    a.audio = ""; a.audioName = "";
+    persist(); refresh();
+  }
   function move(d) {
     const i = state.assets.findIndex((a) => a.id === state.selectedAsset), j = i + d;
     if (i < 0 || j < 0 || j >= state.assets.length) return;
@@ -474,7 +504,8 @@ const Assets = (() => {
   function renderList() {
     w.list.replaceChildren(...state.assets.map((a, i) => h("button", { class: "jentry aitem" + (a.id === state.selectedAsset ? " sel" : ""),
       onclick: () => { state.selectedAsset = a.id; refresh(); } },
-      h("img", { src: a.image, alt: "" }), h("b", {}, `${i + 1}. ${a.title || "Untitled"}`))));
+      h("img", { src: a.image, alt: "" }), h("b", {}, `${i + 1}. ${a.title || "Untitled"}`),
+      a.audio ? h("span", { class: "muted small" }, "Audio") : "")));
     w.empty.hidden = state.assets.length > 0;
   }
   function refresh() {
@@ -484,13 +515,16 @@ const Assets = (() => {
     Present.refreshPlayerView();
     if (!a) return;
     w.img.src = a.image; w.title.value = a.title; w.text.value = a.text; w.showText.checked = a.showText;
+    w.audioName.textContent = a.audioName || (a.audio ? "Attached MP3" : "No audio attached");
+    w.removeAudio.hidden = !a.audio;
   }
   return { build, refresh };
 })();
 
 // ---------- separate player view ----------
 const PlayerView = (() => {
-  let view = null, viewDocument, image, tokenLayer, fogLayer, caption, message;
+  let view = null, viewDocument, image, tokenLayer, fogLayer, caption, message, audio, audioHint;
+  let audioAssetId = null, audioSource = "";
 
   function open() {
     if (view && !view.closed) { view.focus(); return true; }
@@ -518,7 +552,11 @@ const PlayerView = (() => {
     fogLayer = viewDocument.createElement("canvas"); fogLayer.className = "pfog"; fogLayer.width = fogLayer.height = 1024;
     caption = viewDocument.createElement("div"); caption.className = "pcap";
     message = viewDocument.createElement("div"); message.textContent = "No map selected.";
-    wrap.append(image, tokenLayer, fogLayer); stage.append(wrap, caption, message); body.append(stage);
+    audio = viewDocument.createElement("audio"); audio.className = "paudio"; audio.controls = true; audio.hidden = true;
+    audio.preload = "metadata";
+    audioHint = viewDocument.createElement("div"); audioHint.className = "paudiohint"; audioHint.hidden = true;
+    audio.addEventListener("play", () => { audioHint.hidden = true; });
+    wrap.append(image, tokenLayer, fogLayer); stage.append(wrap, caption, message, audio, audioHint); body.append(stage);
     return true;
   }
 
@@ -539,9 +577,34 @@ const PlayerView = (() => {
     image.hidden = !data; tokenLayer.hidden = !data; fogLayer.hidden = !data; message.hidden = !!data;
     caption.hidden = !data || !data.caption;
     caption.textContent = data ? data.caption : "";
-    if (!data) { image.removeAttribute("src"); tokenLayer.replaceChildren(); return; }
+    if (!data) {
+      image.removeAttribute("src"); tokenLayer.replaceChildren();
+      audio.pause(); audio.removeAttribute("src"); audio.load(); audio.hidden = true; audioHint.hidden = true;
+      audioAssetId = null; audioSource = ""; viewDocument.body.classList.remove("has-audio");
+      return;
+    }
     drawFog(fogLayer, data.fog);
     if (image.getAttribute("src") !== data.image) image.src = data.image;
+    const changedAudio = audioAssetId !== data.assetId || audioSource !== (data.audio || "");
+    audio.hidden = !data.audio;
+    viewDocument.body.classList.toggle("has-audio", !!data.audio);
+    if (changedAudio) {
+      audio.pause();
+      audioHint.hidden = true;
+      audioAssetId = data.assetId; audioSource = data.audio || "";
+      if (audioSource) {
+        audio.src = audioSource;
+        audio.load();
+        audio.play().catch(() => {
+          if (audioAssetId === data.assetId && audioSource === data.audio && audio.paused) {
+            audioHint.textContent = "Select Play to start map audio.";
+            audioHint.hidden = false;
+          }
+        });
+      } else {
+        audio.removeAttribute("src"); audio.load();
+      }
+    }
     tokenLayer.replaceChildren(...data.tokens.map((t) => {
       const el = viewDocument.createElement("div");
       el.className = "ptoken" + (t.dead ? " dead" : "");
@@ -700,7 +763,7 @@ const Present = (() => {
       const c = byKey.get(key);
       return { x: pos.x, y: pos.y, color: c.color, dead: c.obj.dead, short: c.short, label: c.label };
     });
-    PlayerView.update({ image: a.image, caption: a.showText ? [a.title, a.text].filter(Boolean).join("\n") : "",
+    PlayerView.update({ assetId: a.id, image: a.image, audio: a.audio, caption: a.showText ? [a.title, a.text].filter(Boolean).join("\n") : "",
       fog: a.fog, tokens: visibleTokens });
   }
   function openPlayerView() {
