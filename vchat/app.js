@@ -32,111 +32,46 @@ if (typeof module !== 'undefined' && module.exports) {
 }
 
 if (typeof document !== 'undefined') {
-  const setup = document.querySelector('#setup');
   const meeting = document.querySelector('#meeting');
   const form = document.querySelector('#join-form');
   const roomInput = document.querySelector('#room');
-  const nameInput = document.querySelector('#display-name');
   const invite = document.querySelector('#invite');
   const status = document.querySelector('#status');
-  const join = document.querySelector('#join');
   const newRoom = document.querySelector('#new-room');
-  const conference = document.querySelector('#conference');
-  let api = null;
-  let loading = null;
+  const openCall = document.querySelector('#open-call');
 
-  function loadJitsi() {
-    if (window.JitsiMeetExternalAPI) return Promise.resolve();
-    if (!loading) {
-      loading = new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = `https://${DOMAIN}/external_api.js`;
-        script.onload = () => {
-          if (window.JitsiMeetExternalAPI) resolve();
-          else reject(new Error('Jitsi did not provide its meeting API.'));
-        };
-        script.onerror = () => reject(new Error('Could not load Jitsi. Check your internet connection and try again.'));
-        document.head.appendChild(script);
-      }).catch(error => {
-        loading = null;
-        throw error;
-      });
-    }
-    return loading;
+  function prepareRoom(room) {
+    roomInput.value = room;
+    invite.value = inviteLink(room);
+    openCall.href = invite.value;
+    meeting.hidden = false;
+    status.textContent = 'Room ready. Share the invite link and open the call in Jitsi.';
   }
 
-  function leave() {
-    if (api) {
-      api.dispose();
-      api = null;
-    }
-    conference.replaceChildren();
+  roomInput.addEventListener('input', () => {
     meeting.hidden = true;
-    setup.hidden = false;
-    status.textContent = 'You left the call.';
-    join.focus();
-  }
+    status.textContent = '';
+  });
 
   newRoom.addEventListener('click', () => {
     if (!window.crypto || !window.crypto.getRandomValues) {
       status.textContent = 'Could not create a room. Open this app on localhost or HTTPS and try again.';
       return;
     }
-    roomInput.value = createRoom(window.crypto);
-    status.textContent = 'New room created. Join it, then share the invite link.';
+    prepareRoom(createRoom(window.crypto));
   });
 
-  form.addEventListener('submit', async event => {
+  form.addEventListener('submit', event => {
     event.preventDefault();
     const room = parseRoom(roomInput.value);
-    const displayName = nameInput.value.trim();
-    if (!displayName) {
-      status.textContent = 'Enter a display name.';
-      nameInput.focus();
-      return;
-    }
     if (!room) {
       status.textContent = 'Enter a room code or invite link created by this app.';
       roomInput.focus();
       return;
     }
-    join.disabled = true;
-    newRoom.disabled = true;
-    roomInput.readOnly = true;
-    nameInput.readOnly = true;
-    status.textContent = 'Loading Jitsi...';
-    try {
-      await loadJitsi();
-      roomInput.value = room;
-      invite.value = inviteLink(room);
-      setup.hidden = true;
-      meeting.hidden = false;
-      api = new window.JitsiMeetExternalAPI(DOMAIN, {
-        roomName: room,
-        parentNode: conference,
-        width: '100%',
-        height: '100%',
-        userInfo: { displayName }
-      });
-      api.addListener('readyToClose', leave);
-      status.textContent = 'Follow the Jitsi prompts to join the meeting.';
-    } catch (error) {
-      console.error(error);
-      if (api) api.dispose();
-      api = null;
-      conference.replaceChildren();
-      meeting.hidden = true;
-      setup.hidden = false;
-      status.textContent = 'Could not open the call. Check your connection and try again.';
-    } finally {
-      join.disabled = false;
-      newRoom.disabled = false;
-      roomInput.readOnly = false;
-      nameInput.readOnly = false;
-    }
+    prepareRoom(room);
   });
 
-  document.querySelector('#leave').addEventListener('click', leave);
   document.querySelector('#copy').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(invite.value);

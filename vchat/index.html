@@ -18,33 +18,26 @@
       <h2 id="setup-title">Join your party</h2>
       <p class="muted">Create a new room or enter a room code or invite link created by this app.</p>
       <form id="join-form">
-        <label for="display-name">Your display name</label>
-        <input id="display-name" maxlength="80" autocomplete="nickname" required>
         <label for="room">Room code or invite link</label>
         <div class="room-row">
           <input id="room" autocomplete="off" spellcheck="false" required>
           <button type="button" class="secondary" id="new-room">Create new room</button>
         </div>
-        <button type="submit" id="join">Join room</button>
+        <button type="submit" id="prepare">Prepare room</button>
       </form>
-      <p class="notice">Calls are hosted by the public meet.jit.si service. The first person may need to sign in to start the meeting.</p>
+      <p class="notice">Calls open in Jitsi in a separate tab. Enter your display name there. The first person may need to sign in to start the meeting.</p>
     </section>
 
     <section class="card" id="meeting" aria-labelledby="meeting-title" hidden>
-      <div class="meeting-header">
-        <div>
-          <h2 id="meeting-title">Your party</h2>
-          <p class="muted">Use the call controls for your microphone, camera and screen sharing.</p>
-        </div>
-        <button type="button" class="secondary" id="leave">Leave call</button>
-      </div>
+      <h2 id="meeting-title">Your party</h2>
+      <p class="muted">Share the invite link with your group, then open the call in Jitsi.</p>
       <label for="invite">Invite link</label>
       <div class="room-row">
         <input id="invite" type="text" readonly>
         <button type="button" class="secondary" id="copy">Copy link</button>
       </div>
-      <p class="muted small">Players can join this link directly in Jitsi. Share it only with your group; anyone with it may be able to join.</p>
-      <div id="conference"></div>
+      <p class="muted small">Share this link only with your group; anyone with it may be able to join.</p>
+      <a class="button" id="open-call" target="_blank" rel="noopener noreferrer">Open call in Jitsi</a>
     </section>
     <p id="status" role="status" aria-live="polite"></p>
     <p class="footnote">For Storytellers: share the separate player-view window, not your private Storyteller view. Screen sharing and shared audio depend on your browser.</p>
