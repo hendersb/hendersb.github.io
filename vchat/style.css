@@ -1,0 +1,44 @@
+:root {
+  color-scheme: dark;
+  --bg: #1b1830;
+  --panel: #262244;
+  --field: #322d58;
+  --border: #4b4380;
+  --text: #ece8ff;
+  --muted: #bbb4db;
+  --accent: #f5a524;
+  --teal: #2dd4bf;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+header { padding: 32px 24px 24px; text-align: center; border-bottom: 1px solid var(--border); }
+header p { margin: 4px 0; color: var(--muted); }
+h1, h2 { margin: 0; }
+.eyebrow { color: var(--accent); font-size: 12px; font-weight: bold; letter-spacing: .14em; }
+main { max-width: 1200px; margin: 0 auto; padding: 24px; }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 24px; }
+#setup { max-width: 650px; margin: 0 auto; }
+.muted, .footnote { color: var(--muted); }
+.small, .footnote, .notice { font-size: 14px; }
+label { display: block; margin: 16px 0 6px; font-weight: 600; }
+input { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 5px; background: var(--field); color: var(--text); font: inherit; }
+button { padding: 10px 16px; border: 1px solid var(--accent); border-radius: 5px; background: var(--accent); color: var(--bg); font: inherit; font-weight: bold; cursor: pointer; }
+button.secondary { background: transparent; color: var(--accent); }
+button:disabled { opacity: .6; cursor: wait; }
+input:focus-visible, button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.room-row { display: flex; gap: 8px; }
+.room-row button { flex-shrink: 0; }
+#join { margin-top: 20px; }
+.notice { margin: 22px 0 0; color: var(--muted); }
+.meeting-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.meeting-header p { margin: 5px 0; }
+#conference { width: 100%; height: max(480px, 65vh); margin-top: 20px; background: #100e1d; }
+#status { max-width: 650px; margin: 16px auto; color: var(--teal); }
+.footnote { max-width: 650px; margin: 24px auto; }
+@media (max-width: 600px) {
+  main { padding: 16px; }
+  .card { padding: 16px; }
+  .room-row, .meeting-header { flex-direction: column; align-items: stretch; }
+  #conference { height: 65vh; min-height: 360px; }
+}
